@@ -69,6 +69,9 @@ jobs:
 
       # espup-Toolchain (esp-Channel inkl. rust-src für build-std); ldproxy-Default ist false!
       - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
+        # espup fragt die GitHub-API nach der Toolchain-Version — ohne Token Rate-Limit (60/h je IP).
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           default: true
           buildtargets: esp32
