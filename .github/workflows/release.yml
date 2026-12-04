@@ -77,10 +77,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "crates/telenot-esp-bridge -> target"
-          # ESP-IDF v5.5.4 + Tools landen im Crate (ESP_IDF_TOOLS_INSTALL_DIR=workspace)
+          # ESP-IDF v6.0.3 + Tools landen im Crate (ESP_IDF_TOOLS_INSTALL_DIR=workspace)
           cache-directories: crates/telenot-esp-bridge/.embuild
 
-      - name: Firmware bauen (esp-idf-sys lädt/baut ESP-IDF v5.5.4 selbst)
+      - name: Firmware bauen (esp-idf-sys lädt/baut ESP-IDF v6.0.3 selbst)
         working-directory: crates/telenot-esp-bridge
         run: cargo build --release
 

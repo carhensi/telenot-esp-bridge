@@ -4,7 +4,7 @@
 
 [![Lizenz](https://img.shields.io/badge/Lizenz-Apache--2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-esp--Toolchain-orange.svg?logo=rust)](https://github.com/esp-rs)
-[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v5.5.4-red.svg?logo=espressif)](https://docs.espressif.com/projects/esp-idf/)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v6.0.3-red.svg?logo=espressif)](https://docs.espressif.com/projects/esp-idf/)
 [![Target](https://img.shields.io/badge/Target-ESP32--POE--ISO-lightgrey.svg)](docs/HARDWARE.md)
 [![Tests](https://img.shields.io/badge/Tests-234%20passing-brightgreen.svg)](#status)
 [![HomeKit](https://img.shields.io/badge/Works%20with-HomeKit%20%C2%B7%20Home%20Assistant-black.svg)](docs/homeassistant.md)

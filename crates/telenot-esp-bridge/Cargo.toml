@@ -35,7 +35,7 @@ opt-level = 1
 
 [dependencies]
 log = "0.4"
-esp-idf-svc = "0.52"
+esp-idf-svc = "0.54"
 # Portable Telenot-Logik (trotz Workspace-`exclude` via Pfad nutzbar). std ist via
 # build-std erfüllt; -core/-protocol kommen transitiv über -app.
 telenot-app = { path = "../telenot-app" }
@@ -47,6 +47,9 @@ telenot-core = { path = "../telenot-core" }
 pbkdf2 = { version = "0.12", default-features = false, features = ["simple"] }
 # JSON für persistierte MQTT-Settings (mqtt_cfg-NVS-Blob) + Diagnose-Payloads.
 serde_json = "1"
+# SHA-256 für den TOFU-Fingerprint (statt mbedtls_sha256 — Legacy-API ist in Mbed TLS 4 privat).
+# Kommt ohnehin schon transitiv über pbkdf2.
+sha2 = { version = "0.10", default-features = false }
 # Base64 für die PEM-Kodierung des TOFU-gepinnten Broker-Zertifikats.
 base64 = "0.22"
 
@@ -61,3 +64,13 @@ embuild = "0.33"
 component_dirs = ["components/esp-homekit-sdk/components/homekit"]
 bindings_header = "src/homekit_sys.h"
 bindings_module = "homekit"
+
+# --- ESP-IDF 6: ehemals eingebaute Treiber sind jetzt Managed Components ---
+# Gleicher Espressif-Code wie bis v5.5 in-tree; die exakte Version pinnt components_esp32.lock.
+# MQTT-Client (esp_idf_svc::mqtt ist sonst ausgeblendet).
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "espressif/mqtt", version = "1.*" }
+
+# PHY-Treiber des LAN8710A auf dem ESP32-POE-ISO (RmiiEthChipset::LAN87XX).
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "espressif/lan87xx", version = "1.*" }

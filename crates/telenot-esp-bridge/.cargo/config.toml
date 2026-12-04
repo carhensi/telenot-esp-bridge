@@ -9,16 +9,18 @@ linker = "ldproxy"
 # sonst bootet nach einem OTA auf ota_1 ein Kabel-Flash von ota_0 nicht. Pfad ist relativ
 # zum Crate (release-Profil — Kabel-Flash machen wir nur im Release).
 runner = "espflash flash --monitor --partition-table partitions.csv --bootloader target/xtensa-esp32-espidf/release/bootloader.bin --erase-parts otadata"
-rustflags = ["--cfg", "espidf_time64"]
+# espidf_picolibc: ESP-IDF 6 nutzt Picolibc statt newlib; ohne das Flag hätte das libc-Crate die
+# newlib-Werte für O_APPEND/O_CREAT/O_TRUNC (std::fs!) — esp-idf-sys 0.39 bricht den Build dann ab.
+rustflags = ["--cfg", "espidf_time64", "--cfg", "espidf_picolibc"]
 
 [unstable]
 build-std = ["std", "panic_abort"]
 
 [env]
 MCU = "esp32"
-# ESP-IDF auf v5.5.4 gepinnt (Currency-Bump, v5.5.x-LTS bis 2028). v6.0 verworfen: dessen Mbed-TLS-4.0/
-# TF-PSA + Picolibc werden vom released esp-idf-sys 0.37.2 noch nicht unterstützt (esp-rs/esp-idf-sys#421/#410).
-ESP_IDF_VERSION = "v5.5.4"
+# ESP-IDF v6.0.x (Picolibc + Mbed TLS 4 / TF-PSA). Möglich seit esp-idf-sys 0.38+ (esp-rs/esp-idf-sys#410/#421)
+# und esp-homekit-sdk idfv6-support (2026-11). Bestandsgeräte behalten ihren v5.5-Bootloader (bootet neuere Apps).
+ESP_IDF_VERSION = "v6.0.3"
 ESP_IDF_SDKCONFIG_DEFAULTS = "sdkconfig.defaults"
 # Absoluter Pfad zur Partition-Tabelle, PER MASCHINE berechnet (kein hartkodierter User im Repo).
 # `relative = true` löst gegen das Crate-Verzeichnis (Ort der .cargo/config.toml) auf; in der

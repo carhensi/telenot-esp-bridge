@@ -650,13 +650,12 @@ unsafe fn fetch_from_tls(
     })
 }
 
-/// SHA-256 (mbedtls) as an `AA:BB:…` hex fingerprint.
+/// SHA-256 as an `AA:BB:…` hex fingerprint. Pure Rust: the mbedtls one-shot is a legacy
+/// API that Mbed TLS 4 (ESP-IDF 6) no longer exposes.
 fn sha256_hex(data: &[u8]) -> String {
-    let mut out = [0u8; 32];
-    unsafe {
-        esp_idf_svc::sys::mbedtls_sha256(data.as_ptr(), data.len(), out.as_mut_ptr(), 0);
-    }
-    out.iter()
+    use sha2::Digest;
+    sha2::Sha256::digest(data)
+        .iter()
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join(":")

@@ -8,7 +8,9 @@
 //! DHCP sets the hostname `telenot-bridge` (option 12) so the headless device is
 //! discoverable in the router/network.
 
-use esp_idf_svc::eth::{BlockingEth, EspEth, EthDriver, RmiiClockConfig, RmiiEth, RmiiEthChipset};
+use esp_idf_svc::eth::{
+    BlockingEth, EspEth, EthConfiguration, EthDriver, RmiiClockConfig, RmiiEth, RmiiEthChipset,
+};
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::gpio;
 use esp_idf_svc::hal::mac::MAC;
@@ -56,6 +58,7 @@ pub fn bring_up<'d>(
         Some(p.phy_power),
         RmiiEthChipset::LAN87XX,
         Some(0),
+        &EthConfiguration::new(),
         sysloop.clone(),
     )?;
 

@@ -50,6 +50,26 @@ Umgesetzt IST dagegen: **SHA-verifizierte A/B-OTA mit Bootloader-Rollback** (202
 Secrets nie in Config/Export. Wer trotzdem härten will, klont das Repo und signiert mit
 eigenem Key (config-getrieben, Chip-Rev v3.0+ Pflicht) — kein Maintainer-Support dafür.
 
+## Krypto-Inventur & Post-Quanten-Einordnung (2026-12)
+
+Anlass: NSA/CISA-Warnung vom 2026-12-03 (KI-gestützte Entdeckungen gegen aktuelle Krypto;
+National-Security-Systeme sollen „sofort“ auf PQC/CNSA 2.0). Das BSI sieht **keine
+unmittelbare** Gefährdung, rät aber zum zügigen Umstieg; erster Schritt ist eine Inventur:
+
+| Stelle | Verfahren | Quanten-/Krypto-Risiko | Handlung |
+|---|---|---|---|
+| MQTT-TLS (esp-tls, Mbed TLS 4) | ECDHE + ECDSA/RSA, TLS 1.2/1.3 | „Harvest now, decrypt later“ auf LAN-Traffic; Inhalt = Melderzustände, Broker-Credentials | Mbed TLS 4/PSA (ESP-IDF 6) ist die Basis für hybrides ML-KEM, sobald upstream verfügbar → dann nachziehen |
+| Setup-Web (`:80`) | **keine** (HTTP im LAN) | nicht quantenrelevant; LAN-Mitleser bleibt bekanntes Restrisiko | unverändert |
+| HomeKit (HAP) | SRP-3072, X25519, Ed25519, ChaCha20-Poly1305 | quantenanfällig (asymmetrisch) | **nicht in unserer Hand** — Apple-Protokoll, folgt Apples Umstellung |
+| PIN/Login-Hash | PBKDF2-HMAC-SHA256 + HW-Salt | symmetrisch, Grover halbiert nur die Sicherheit → unkritisch | keine |
+| OTA-Update | SHA-256-Integrität, keine Signatur | keine asymmetrische Krypto | keine (Secure Boot s. B6 bewusst verworfen) |
+| TOFU-Broker-Pin | SHA-256-Fingerprint | unkritisch | keine |
+
+**Fazit:** Für eine LAN-Alarm-Bridge kein Sofort-Handlungsbedarf. Der einzige Hebel in
+unserer Hand ist der MQTT-TLS-Schlüsselaustausch; der Wechsel auf ESP-IDF 6 / Mbed TLS 4
+(Release 2026.12.0) schafft die Voraussetzung dafür. Neu prüfen, sobald Mbed TLS / ESP-IDF
+ML-KEM-Hybrid für TLS 1.3 ausliefert.
+
 ## Akzeptierte Restrisiken (Security-Review 2026-07-09)
 
 Der Review der Setup-/Diagnose-Runde bestätigte die Kern-Invarianten (Command-Autorisierung
