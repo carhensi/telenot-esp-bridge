@@ -590,13 +590,17 @@ pub fn fetch_peer_cert(host: &str, port: u16) -> Option<PendingCert> {
     use esp_idf_svc::sys;
     let host_c = std::ffi::CString::new(host).ok()?;
     unsafe {
-        // NO crt_bundle_attach/cacert in cfg → esp-tls does NOT verify the chain
-        // (VERIFY_NONE) → the handshake succeeds even for self-signed certs. The cert is
-        // only read out (NO pinning without user confirmation); MBEDTLS_SSL_KEEP_PEER_CERTIFICATE
-        // (sdkconfig) ensures mbedtls retains it after the handshake.
+        // Without ANY verification source esp-tls refuses to connect ("No server verification
+        // option set") unless the global CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY is on — which we
+        // deliberately leave off so no other connection can silently go unverified. Instead this
+        // one probe hooks the bundle-attach slot: esp-tls sets VERIFY_REQUIRED and then calls us,
+        // and we downgrade just this config to VERIFY_OPTIONAL without attaching any CA. The
+        // handshake then completes for self-signed certs; the cert is only read out (NO pinning
+        // without user confirmation). MBEDTLS_SSL_KEEP_PEER_CERTIFICATE keeps it after the handshake.
         let mut cfg: sys::esp_tls_cfg_t = core::mem::zeroed();
         cfg.skip_common_name = true;
         cfg.timeout_ms = 8000;
+        cfg.crt_bundle_attach = Some(tofu_optional_verify);
 
         let tls = sys::esp_tls_init();
         if tls.is_null() {
@@ -609,6 +613,20 @@ pub fn fetch_peer_cert(host: &str, port: u16) -> Option<PendingCert> {
         sys::esp_tls_conn_destroy(tls);
         out
     }
+}
+
+/// `crt_bundle_attach` hook for the TOFU probe ONLY: verification becomes optional (the
+/// handshake proceeds with an untrusted chain) and no CA is attached. Never use this for a
+/// connection that carries data — the regular MQTT client verifies against the pin or bundle.
+unsafe extern "C" fn tofu_optional_verify(
+    conf: *mut core::ffi::c_void,
+) -> esp_idf_svc::sys::esp_err_t {
+    use esp_idf_svc::sys;
+    sys::mbedtls_ssl_conf_authmode(
+        conf as *mut sys::mbedtls_ssl_config,
+        sys::MBEDTLS_SSL_VERIFY_OPTIONAL as core::ffi::c_int,
+    );
+    sys::ESP_OK
 }
 
 /// Inner part (after connect): extract the peer cert from the mbedtls context. Logs every

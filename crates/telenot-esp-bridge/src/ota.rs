@@ -101,7 +101,7 @@ pub fn stream_update(
                         .version
                         .iter()
                         .take_while(|&&c| c != 0)
-                        .map(|&c| c as u8)
+                        .copied()
                         .collect();
                     version = Some(String::from_utf8_lossy(&v).into_owned());
                 }

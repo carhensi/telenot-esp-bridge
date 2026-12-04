@@ -75,3 +75,43 @@ jobs:
         run: npm --prefix web exec -- playwright install --with-deps chromium
       - name: E2E (Security-Suite gegen den Sim)
         run: npm --prefix web run e2e:sec
+
+  # Firmware (eigener xtensa-Workspace) schon im PR bauen — nicht erst beim Release-Tag.
+  # Gerade SDK-/IDF-Upgrades und Dependabot-Bumps sollen hier rot werden, nicht am Gerät.
+  # --locked: der PR muss mit seinem committeten Lockfile bauen.
+  firmware:
+    name: firmware fmt + clippy + build (xtensa)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive # esp-homekit-sdk
+          persist-credentials: false
+      # Web-Bundle zuerst — die Firmware bettet web/dist/index.html per include_bytes! ein.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Setup-Web bauen
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+      - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
+        with:
+          default: true
+          buildtargets: esp32
+          ldproxy: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "crates/telenot-esp-bridge -> target"
+          cache-directories: crates/telenot-esp-bridge/.embuild
+      - name: Format prüfen
+        working-directory: crates/telenot-esp-bridge
+        run: cargo fmt --check
+      - name: Clippy (Warnungen = Fehler)
+        working-directory: crates/telenot-esp-bridge
+        run: cargo clippy --release --locked -- -D warnings
+      - name: Release-Build
+        working-directory: crates/telenot-esp-bridge
+        run: cargo build --release --locked

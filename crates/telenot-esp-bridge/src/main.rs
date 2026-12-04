@@ -72,10 +72,7 @@ fn main() -> Result<(), EspError> {
     let part = EspDefaultNvsPartition::take()?;
     let services =
         storage::NvsServices::new(EspNvs::new(part.clone(), "telenot", true)?, INITIAL_PW)
-            .map_err(|e| {
-                log::error!("NvsServices init: {e}");
-                e
-            })?;
+            .inspect_err(|e| log::error!("NvsServices init: {e}"))?;
     let nvs_cfg = EspNvs::new(part.clone(), "telenot", true)?;
     // Sensor config lives in the dedicated 128 KB `cfg` NVS partition — the 24 KB default NVS
     // is too small for a full inventory (~30 KB JSON; set_blob failed there silently).

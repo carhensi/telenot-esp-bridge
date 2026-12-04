@@ -66,12 +66,14 @@ npm --prefix web run build                               # Setup-Web → web/dis
 cargo run -p telenot-sim -- serve --ema mock --web web/dist/index.html --bind 127.0.0.1:8848
 ```
 
-Firmware (eigener Workspace, xtensa — Workspace-grün beweist die Firmware NICHT mit):
+Firmware (eigener Workspace, xtensa — Workspace-grün beweist die Firmware NICHT mit; die PR-CI baut sie
+im Job `firmware` mit):
 
 ```bash
 cd crates/telenot-esp-bridge
 source ~/export-esp.sh                 # espup-Toolchain-Env
 cargo build --release                  # muss WARNING-FREI bauen
+cargo clippy --release --locked -- -D warnings   # sauber (läuft auch in der PR-CI, Job `firmware`)
 
 # Flashen: IMMER mit Partition-Table (cfg- + factory_nvs-Partition!), Micro-USB (CH340):
 espflash flash --partition-table partitions.csv --port <PORT> \
