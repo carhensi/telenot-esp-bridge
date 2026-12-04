@@ -74,6 +74,13 @@ Stand 2026-12-04: Die Broker-Seite ist schon so weit (ein Mosquitto mit aktuelle
 `X25519MLKEM768` aus). Auf ESP-Seite fehlt ML-KEM noch komplett: weder Mbed TLS 4.1.1 /
 TF-PSA-Crypto 1.1.1 (in ESP-IDF 6.0.3) noch die neueste Version 4.3.0 / 1.3.0 bringt es mit, Letztere
 nur eine interne ML-DSA-Teilmenge. Sobald es kommt, genügen voraussichtlich IDF-Update + sdkconfig.
+Auch ESP-IDF 6.1.1, 6.2-beta1 und master liefern Mbed TLS 4.1.1 — ein IDF-Minor-Wechsel bringt hier nichts.
+
+**Bewusst verworfen (2026-12-04):** `espressif/esp-pqc` (liboqs + Mbed-TLS-Override, kann hybrides
+TLS 1.3) — laut Espressif „for experimentation and evaluation only, not a production solution“ und
+tauscht Mbed TLS für die ganze Firmware (HomeKit, CA-Bundle, OTA). `esp-wolfssl` (ML-KEM) entfällt,
+weil ESP-IDF 6 wolfSSL als ESP-TLS-Backend entfernt hat. Nicht erneut vorschlagen, bis ML-KEM in
+offiziellem Mbed TLS + ESP-IDF ankommt.
 
 ## Akzeptierte Restrisiken (Security-Review 2026-07-09)
 
