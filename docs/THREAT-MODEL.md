@@ -50,6 +50,38 @@ Umgesetzt IST dagegen: **SHA-verifizierte A/B-OTA mit Bootloader-Rollback** (202
 Secrets nie in Config/Export. Wer trotzdem härten will, klont das Repo und signiert mit
 eigenem Key (config-getrieben, Chip-Rev v3.0+ Pflicht) — kein Maintainer-Support dafür.
 
+## Krypto-Inventur & Post-Quanten-Einordnung (2026-12)
+
+Anlass: NSA/CISA-Warnung vom 2026-12-03 (KI-gestützte Entdeckungen gegen aktuelle Krypto;
+National-Security-Systeme sollen „sofort“ auf PQC/CNSA 2.0). Das BSI sieht **keine
+unmittelbare** Gefährdung, rät aber zum zügigen Umstieg; erster Schritt ist eine Inventur:
+
+| Stelle | Verfahren | Quanten-/Krypto-Risiko | Handlung |
+|---|---|---|---|
+| MQTT-TLS (esp-tls, Mbed TLS 4) | ECDHE + ECDSA/RSA, TLS 1.2/1.3 | „Harvest now, decrypt later“ auf LAN-Traffic; Inhalt = Melderzustände, Broker-Credentials | Mbed TLS 4/PSA (ESP-IDF 6) ist die Basis für hybrides ML-KEM, sobald upstream verfügbar → dann nachziehen |
+| Setup-Web (`:80`) | **keine** (HTTP im LAN) | nicht quantenrelevant; LAN-Mitleser bleibt bekanntes Restrisiko | unverändert |
+| HomeKit (HAP) | SRP-3072, X25519, Ed25519, ChaCha20-Poly1305 | quantenanfällig (asymmetrisch) | **nicht in unserer Hand** — Apple-Protokoll, folgt Apples Umstellung |
+| PIN/Login-Hash | PBKDF2-HMAC-SHA256 + HW-Salt | symmetrisch, Grover halbiert nur die Sicherheit → unkritisch | keine |
+| OTA-Update | SHA-256-Integrität, keine Signatur | keine asymmetrische Krypto | keine (Secure Boot s. B6 bewusst verworfen) |
+| TOFU-Broker-Pin | SHA-256-Fingerprint | unkritisch | keine |
+
+**Fazit:** Für eine LAN-Alarm-Bridge kein Sofort-Handlungsbedarf. Der einzige Hebel in
+unserer Hand ist der MQTT-TLS-Schlüsselaustausch; der Wechsel auf ESP-IDF 6 / Mbed TLS 4
+(Release 2026.12.0) schafft die Voraussetzung dafür. Neu prüfen, sobald Mbed TLS / ESP-IDF
+ML-KEM-Hybrid für TLS 1.3 ausliefert.
+
+Stand 2026-12-04: Die Broker-Seite ist schon so weit (ein Mosquitto mit aktuellem OpenSSL handelt
+`X25519MLKEM768` aus). Auf ESP-Seite fehlt ML-KEM noch komplett: weder Mbed TLS 4.1.1 /
+TF-PSA-Crypto 1.1.1 (in ESP-IDF 6.0.3) noch die neueste Version 4.3.0 / 1.3.0 bringt es mit, Letztere
+nur eine interne ML-DSA-Teilmenge. Sobald es kommt, genügen voraussichtlich IDF-Update + sdkconfig.
+Auch ESP-IDF 6.1.1, 6.2-beta1 und master liefern Mbed TLS 4.1.1 — ein IDF-Minor-Wechsel bringt hier nichts.
+
+**Bewusst verworfen (2026-12-04):** `espressif/esp-pqc` (liboqs + Mbed-TLS-Override, kann hybrides
+TLS 1.3) — laut Espressif „for experimentation and evaluation only, not a production solution“ und
+tauscht Mbed TLS für die ganze Firmware (HomeKit, CA-Bundle, OTA). `esp-wolfssl` (ML-KEM) entfällt,
+weil ESP-IDF 6 wolfSSL als ESP-TLS-Backend entfernt hat. Nicht erneut vorschlagen, bis ML-KEM in
+offiziellem Mbed TLS + ESP-IDF ankommt.
+
 ## Akzeptierte Restrisiken (Security-Review 2026-07-09)
 
 Der Review der Setup-/Diagnose-Runde bestätigte die Kern-Invarianten (Command-Autorisierung

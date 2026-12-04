@@ -443,7 +443,7 @@ unsafe fn run(app: Arc<Mutex<App>>, config: Config, setup_code: String) {
         //    (only on change). State comes from the live snapshot (no serial access here).
         {
             let a = app.lock().unwrap();
-            let hk = arm_state_to_hk(&a.live.arm_state);
+            let hk = arm_state_to_hk(a.live.arm_state);
             if hk != last {
                 last = hk;
                 let c = CURR_CHAR.load(Ordering::SeqCst);

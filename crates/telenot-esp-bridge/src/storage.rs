@@ -141,10 +141,16 @@ impl PersistLock {
         // quietly void the persistent brute-force protection. The auth path cannot abort
         // on a storage error (fail-closed would lock everyone out), so: log loudly.
         if let Err(e) = nvs.set_u32(self.fails_key, self.fails) {
-            log::error!("NVS: Lockout-Zähler ({}) nicht persistiert: {e}", self.fails_key);
+            log::error!(
+                "NVS: Lockout-Zähler ({}) nicht persistiert: {e}",
+                self.fails_key
+            );
         }
         if let Err(e) = nvs.set_u64(self.until_key, self.locked_until_ms) {
-            log::error!("NVS: Lockout-Fenster ({}) nicht persistiert: {e}", self.until_key);
+            log::error!(
+                "NVS: Lockout-Fenster ({}) nicht persistiert: {e}",
+                self.until_key
+            );
         }
     }
 

@@ -14,6 +14,11 @@ CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
 # explizit gepinnt, damit der Fingerprint-Abruf zuverlässig funktioniert.
 CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
 
+# TLS 1.3 zusätzlich zu 1.2 (MQTT-Broker handeln die beste Version aus). Moderner Handshake ohne
+# statisches RSA; und die Voraussetzung für hybrides ML-KEM (Post-Quanten), sobald Mbed TLS es
+# liefert — s. docs/THREAT-MODEL.md „Krypto-Inventur". Default in ESP-IDF 6.0 ist noch n.
+CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y
+
 # --- A/B-OTA mit Rollback ---
 # ACHTUNG: Das ist eine BOOTLOADER-Option — sie wirkt nur, wenn auch der von esp-idf-sys
 # gebaute Bootloader geflasht wird (target/.../bootloader.bin, s. Runner + release.yml).
