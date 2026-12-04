@@ -70,6 +70,11 @@ unserer Hand ist der MQTT-TLS-Schlüsselaustausch; der Wechsel auf ESP-IDF 6 / M
 (Release 2026.12.0) schafft die Voraussetzung dafür. Neu prüfen, sobald Mbed TLS / ESP-IDF
 ML-KEM-Hybrid für TLS 1.3 ausliefert.
 
+Stand 2026-12-04: Die Broker-Seite ist schon so weit (ein Mosquitto mit aktuellem OpenSSL handelt
+`X25519MLKEM768` aus). Auf ESP-Seite fehlt ML-KEM noch komplett: weder Mbed TLS 4.1.1 /
+TF-PSA-Crypto 1.1.1 (in ESP-IDF 6.0.3) noch die neueste Version 4.3.0 / 1.3.0 bringt es mit, Letztere
+nur eine interne ML-DSA-Teilmenge. Sobald es kommt, genügen voraussichtlich IDF-Update + sdkconfig.
+
 ## Akzeptierte Restrisiken (Security-Review 2026-07-09)
 
 Der Review der Setup-/Diagnose-Runde bestätigte die Kern-Invarianten (Command-Autorisierung
