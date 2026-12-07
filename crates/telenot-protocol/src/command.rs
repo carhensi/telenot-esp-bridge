@@ -52,6 +52,13 @@ pub fn encode_conf_ack(out: &mut [u8]) -> Result<usize, FrameError> {
     Ok(CONF_ACK_FRAME.len())
 }
 
+/// Builds the long SEND_NORM used by the complex 400 link.
+/// Sending this from the GMS side after a restart is an unverified diagnostic experiment,
+/// not part of the production command handshake.
+pub fn encode_send_norm(out: &mut [u8]) -> Result<usize, FrameError> {
+    encode_frame(&[C_SEND_NORM, A_QUERY], out)
+}
+
 /// Builds a SEND_NDAT with exactly one 0x02 message/control record (arm/disarm/reset/
 /// switch output). Verified: `encode_command_02(0x0532, 0x02, 0x61)` is byte-identical
 /// to the captured external-arm telegram.

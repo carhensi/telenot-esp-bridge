@@ -22,11 +22,12 @@ mod record;
 
 pub use checksum::checksum;
 pub use command::{
-    encode_belegt_query, encode_command_02, encode_conf_ack, encode_query, encode_set_datetime,
-    encode_text_query, ABFRAGE_BELEGT, ABFRAGE_TEXT, ART_AUSGANG_AUS, ART_AUSGANG_EIN,
-    ART_EXTERN_SCHARF, ART_INTERN_SCHARF, ART_MB_ENTSPERREN, ART_MB_SPERREN, ART_RUECKSETZEN,
-    ART_UNSCHARF, A_COMMAND, A_QUERY, CONF_ACK_FRAME, C_CONFIRM_ACK, C_SEND_NDAT, C_SEND_NORM,
-    ERW_AUSGAENGE, ERW_BELEGT_AUSGAENGE, ERW_BELEGT_EINGAENGE, ERW_EINGAENGE, ERW_TEXT,
+    encode_belegt_query, encode_command_02, encode_conf_ack, encode_query, encode_send_norm,
+    encode_set_datetime, encode_text_query, ABFRAGE_BELEGT, ABFRAGE_TEXT, ART_AUSGANG_AUS,
+    ART_AUSGANG_EIN, ART_EXTERN_SCHARF, ART_INTERN_SCHARF, ART_MB_ENTSPERREN, ART_MB_SPERREN,
+    ART_RUECKSETZEN, ART_UNSCHARF, A_COMMAND, A_QUERY, CONF_ACK_FRAME, C_CONFIRM_ACK, C_SEND_NDAT,
+    C_SEND_NORM, ERW_AUSGAENGE, ERW_BELEGT_AUSGAENGE, ERW_BELEGT_EINGAENGE, ERW_EINGAENGE,
+    ERW_TEXT,
 };
 pub use frame::{encode_frame, Frame, FrameDecoder, FrameError, MAX_USER_DATA};
 pub use record::{

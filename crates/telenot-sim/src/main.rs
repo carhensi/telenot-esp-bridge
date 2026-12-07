@@ -22,6 +22,7 @@ use telenot_core::{
 };
 use telenot_protocol::{encode_belegt_query, encode_text_query, Frame, FrameDecoder};
 
+mod probe;
 mod serve;
 
 /// Byte source/sink. `read_chunk` returns `None` on EOF/closed connection.
@@ -219,6 +220,9 @@ fn usage() -> ! {
     eprintln!("  telenot-sim replay <incoming.bin> [--config c.json]");
     eprintln!("  telenot-sim tcp <host:port> [--config c.json] [--enable-disarm] [--pin code]");
     eprintln!(
+        "  telenot-sim probe <host:port> [--duration 30] [--restart-resync | --takeover] [--trace probe.log]"
+    );
+    eprintln!(
         "  telenot-sim discover <host:port>   (sendet Belegt-/Text-Abfragen, dumpt Antworten)"
     );
     eprintln!("  telenot-sim serve --ema mock|replay:<bin>|tcp:<host:port> \\");
@@ -241,6 +245,9 @@ fn main() -> std::io::Result<()> {
     let mode = args[0].as_str();
     if mode == "serve" {
         return serve::run(&args);
+    }
+    if mode == "probe" {
+        return probe::run(&args[1..]);
     }
     let target = args[1].clone();
     let config_path = flag_value(&args, "--config");

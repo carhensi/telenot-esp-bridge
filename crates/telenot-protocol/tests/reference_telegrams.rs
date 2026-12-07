@@ -4,8 +4,8 @@
 //! Command frames are cross-verified against real NAS captures.
 
 use telenot_protocol::{
-    encode_belegt_query, encode_command_02, encode_conf_ack, encode_text_query, BlockStatus,
-    FehlerCode, FrameDecoder, Function, MeldungsArt, Record, ERW_AUSGAENGE,
+    encode_belegt_query, encode_command_02, encode_conf_ack, encode_send_norm, encode_text_query,
+    BlockStatus, FehlerCode, FrameDecoder, Function, MeldungsArt, Record, ERW_AUSGAENGE,
 };
 
 /// Hex string → bytes; whitespace is ignored (allows direct copy from capture logs).
@@ -230,6 +230,12 @@ fn text_query_response_yields_name() {
 #[test]
 fn conf_ack_encoder_is_fixed_frame() {
     assert_eq!(encode(encode_conf_ack), hex("68 02 02 68 00 02 02 16"));
+}
+
+#[test]
+fn send_norm_encoder_matches_long_link_frame() {
+    assert_eq!(encode(encode_send_norm), hex("68 02 02 68 40 02 42 16"));
+    assert!(encode_send_norm(&mut [0; 7]).is_err());
 }
 
 #[test]
