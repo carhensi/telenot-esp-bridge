@@ -31,6 +31,11 @@ trait Transport {
     fn write_frame(&mut self, bytes: &[u8]) -> std::io::Result<()>;
     /// Does this transport run indefinitely (TCP/serial) or terminate (replay)?
     fn is_live(&self) -> bool;
+    /// Link-state changes (connect/drop/retry) the transport wants surfaced in the
+    /// diagnostics log; drained by the serial owner after each read.
+    fn take_event(&mut self) -> Option<(&'static str, String)> {
+        None
+    }
 }
 
 /// Replay from a raw-byte file, in small chunks — exercises frame reassembly.

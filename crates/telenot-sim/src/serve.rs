@@ -4,7 +4,7 @@
 //! the snapshot or submit intents — the core is never called synchronously from HTTP.
 
 use std::collections::VecDeque;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -410,6 +410,157 @@ impl Transport for LoopReplay {
     }
 }
 
+// ───────────────────────── TCP (reconnecting) ──────────────────────────
+
+const TCP_BACKOFF_MIN: Duration = Duration::from_secs(1);
+const TCP_BACKOFF_MAX: Duration = Duration::from_secs(30);
+const TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+/// The panel polls continuously; this much silence means a dead/half-open link (peer
+/// rebooted without FIN, forwarder hung) — re-dialling is cheap and harmless.
+const TCP_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Serial-over-TCP link (USR-TCP232, ser2net, socat) that survives drops: on EOF, error or
+/// prolonged silence the socket is discarded and re-dialled with exponential backoff.
+/// While down, reads yield "no data", so the core's fail-safe (serial stale → unavailable)
+/// takes over — never stale state.
+struct ReconnectingTcp {
+    target: String,
+    stream: Option<TcpStream>,
+    backoff: Duration,
+    next_attempt: Instant,
+    last_rx: Instant,
+    /// Consecutive failed dials since the last drop (only first + every 10th is logged,
+    /// so a long outage doesn't flush the 256-entry ring log).
+    failures: u32,
+    events: VecDeque<(&'static str, String)>,
+}
+
+impl ReconnectingTcp {
+    fn new(target: &str) -> Self {
+        let mut t = ReconnectingTcp {
+            target: target.to_string(),
+            stream: None,
+            backoff: TCP_BACKOFF_MIN,
+            next_attempt: Instant::now(),
+            last_rx: Instant::now(),
+            failures: 0,
+            events: VecDeque::new(),
+        };
+        t.try_connect();
+        t
+    }
+
+    fn dial(&self) -> std::io::Result<TcpStream> {
+        let mut last_err = std::io::Error::other("keine Adresse aufgelöst");
+        for addr in self.target.to_socket_addrs()? {
+            match TcpStream::connect_timeout(&addr, TCP_CONNECT_TIMEOUT) {
+                Ok(s) => {
+                    s.set_read_timeout(Some(Duration::from_millis(500)))?;
+                    s.set_nodelay(true)?;
+                    return Ok(s);
+                }
+                Err(e) => last_err = e,
+            }
+        }
+        Err(last_err)
+    }
+
+    fn try_connect(&mut self) {
+        if Instant::now() < self.next_attempt {
+            return;
+        }
+        match self.dial() {
+            Ok(s) => {
+                self.stream = Some(s);
+                self.backoff = TCP_BACKOFF_MIN;
+                self.last_rx = Instant::now();
+                self.failures = 0;
+                self.event("info", format!("EMA-TCP verbunden: {}", self.target));
+            }
+            Err(e) => {
+                self.failures += 1;
+                if self.failures == 1 || self.failures.is_multiple_of(10) {
+                    self.event(
+                        "warn",
+                        format!(
+                            "EMA-TCP {} nicht erreichbar ({e}), Versuch {} — nächster in {} s",
+                            self.target,
+                            self.failures,
+                            self.backoff.as_secs()
+                        ),
+                    );
+                }
+                self.next_attempt = Instant::now() + self.backoff;
+                self.backoff = (self.backoff * 2).min(TCP_BACKOFF_MAX);
+            }
+        }
+    }
+
+    fn drop_link(&mut self, reason: &str) {
+        if self.stream.take().is_some() {
+            self.event(
+                "warn",
+                format!("EMA-TCP {} getrennt: {reason} — Reconnect", self.target),
+            );
+        }
+        self.backoff = TCP_BACKOFF_MIN;
+        self.next_attempt = Instant::now() + TCP_BACKOFF_MIN;
+    }
+
+    fn event(&mut self, level: &'static str, msg: String) {
+        self.events.push_back((level, msg));
+    }
+}
+
+impl Transport for ReconnectingTcp {
+    fn read_chunk(&mut self) -> std::io::Result<Option<Vec<u8>>> {
+        let Some(stream) = self.stream.as_mut() else {
+            self.try_connect();
+            return Ok(Some(Vec::new()));
+        };
+        let mut buf = [0u8; 256];
+        match stream.read(&mut buf) {
+            Ok(0) => self.drop_link("Gegenstelle hat geschlossen"),
+            Ok(n) => {
+                self.last_rx = Instant::now();
+                return Ok(Some(buf[..n].to_vec()));
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                if self.last_rx.elapsed() >= TCP_IDLE_TIMEOUT {
+                    self.drop_link(&format!("{} s keine Daten", TCP_IDLE_TIMEOUT.as_secs()));
+                }
+            }
+            Err(e) => self.drop_link(&e.to_string()),
+        }
+        Ok(Some(Vec::new()))
+    }
+
+    fn write_frame(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        let Some(stream) = self.stream.as_mut() else {
+            return Err(std::io::ErrorKind::NotConnected.into());
+        };
+        let result = stream.write_all(bytes);
+        if let Err(e) = &result {
+            let reason = e.to_string();
+            self.drop_link(&reason);
+        }
+        result
+    }
+
+    fn is_live(&self) -> bool {
+        true
+    }
+
+    fn take_event(&mut self) -> Option<(&'static str, String)> {
+        self.events.pop_front()
+    }
+}
+
 // ───────────────────────── MQTT sink (stub) ──────────────────────────
 
 /// Host MQTT sink (plain-text). With broker → real publishes via rumqttc (auto-reconnect in
@@ -712,11 +863,7 @@ fn build_ema(ema: &str, alarm: &Arc<AtomicBool>) -> std::io::Result<Box<dyn Tran
             let data = std::fs::read(rest)?;
             Ok(Box::new(LoopReplay { data, pos: 0 }))
         }
-        "tcp" => {
-            let stream = TcpStream::connect(rest)?;
-            stream.set_read_timeout(Some(Duration::from_millis(500)))?;
-            Ok(Box::new(crate::TcpTransport { stream }))
-        }
+        "tcp" => Ok(Box::new(ReconnectingTcp::new(rest))),
         _ => Err(std::io::Error::other(format!("unbekannte --ema {ema}"))),
     }
 }
@@ -1023,6 +1170,10 @@ fn ema_loop(
                 push_log(&app, now, "error", &format!("EMA-Lesefehler: {e}"));
                 break;
             }
+        }
+        while let Some((level, msg)) = transport.take_event() {
+            eprintln!("  {msg}");
+            push_log(&app, now, level, &msg);
         }
 
         // 3. Live-Snapshot publizieren + fertiges Scan-Ergebnis seeden.
@@ -1364,5 +1515,80 @@ fn handle_ota_upload_mock(
             };
             respond_err(request, status, code);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// Reads until a non-empty chunk arrives (or the deadline passes).
+    fn read_data(t: &mut ReconnectingTcp, deadline: Duration) -> Vec<u8> {
+        let until = Instant::now() + deadline;
+        while Instant::now() < until {
+            if let Ok(Some(c)) = t.read_chunk() {
+                if !c.is_empty() {
+                    return c;
+                }
+            }
+        }
+        Vec::new()
+    }
+
+    #[test]
+    fn reconnects_after_peer_closes() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let mut t = ReconnectingTcp::new(&addr);
+        assert!(t.stream.is_some(), "initial dial succeeds");
+
+        let (mut peer, _) = listener.accept().unwrap();
+        peer.write_all(b"\x10\x5b").unwrap();
+        assert_eq!(read_data(&mut t, Duration::from_secs(2)), b"\x10\x5b");
+
+        // Forwarder drops the link → EOF must not be mistaken for "idle".
+        drop(peer);
+        let _ = t.read_chunk();
+        assert!(t.stream.is_none(), "EOF discards the socket");
+        assert!(t.write_frame(b"x").is_err(), "no blind writes while down");
+
+        // Re-dial after the backoff, new data flows again.
+        let accept = std::thread::spawn(move || {
+            let (mut peer, _) = listener.accept().unwrap();
+            peer.write_all(b"\xe5").unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        assert_eq!(read_data(&mut t, Duration::from_secs(5)), b"\xe5");
+        accept.join().unwrap();
+
+        let events: Vec<_> = std::iter::from_fn(|| t.take_event()).collect();
+        assert!(events.iter().any(|(_, m)| m.contains("getrennt")));
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(_, m)| m.contains("verbunden"))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn unreachable_target_backs_off_without_error() {
+        // Grab a free port, then close it → connection refused.
+        let addr = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .to_string();
+        let mut t = ReconnectingTcp::new(&addr);
+        assert!(t.stream.is_none());
+        assert!(matches!(t.read_chunk(), Ok(Some(c)) if c.is_empty()));
+        assert_eq!(
+            t.backoff,
+            TCP_BACKOFF_MIN * 2,
+            "backoff grows after a failure"
+        );
+        assert!(t.take_event().is_some_and(|(l, _)| l == "warn"));
     }
 }
